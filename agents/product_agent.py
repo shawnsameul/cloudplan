@@ -1,10 +1,35 @@
 import os
 import json
-from datetime import datetime
+import time
+from datetime import datetime, timezone
 from google import genai
 from google.genai import types
 import openpyxl
 from openpyxl.styles import Font, PatternFill
+
+MODEL_CHAIN = [
+    "gemini-3.5-flash-lite",
+    "gemini-3.6-flash",
+    "gemini-3.8-flash",
+    "gemini-3.1-flash-lite"
+]
+
+def generate_with_fallback(client, prompt: str) -> str:
+    last_err = None
+    for model_name in MODEL_CHAIN:
+        for attempt in range(2):
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(response_mime_type="application/json")
+                )
+                return response.text
+            except Exception as e:
+                last_err = e
+                print(f"[ProductAgent] {model_name} attempt {attempt+1} failed: {e}")
+                time.sleep(3 * (attempt + 1))
+    raise RuntimeError(f"All models failed. Last error: {last_err}")
 
 def run_product_agent(niche_topic: str, store_url: str) -> dict:
     api_key = os.environ.get("GEMINI_API_KEY")
@@ -29,19 +54,13 @@ def run_product_agent(niche_topic: str, store_url: str) -> dict:
     }}
     """
 
-    response = client.models.generate_content(
-        model="gemini-3.5-flash-lite",
-        contents=prompt,
-        config=types.GenerateContentConfig(response_mime_type="application/json")
-    )
-
-    spec = json.loads(response.text)
+    raw_text = generate_with_fallback(client, prompt)
+    spec = json.loads(raw_text)
     os.makedirs("output/products", exist_ok=True)
-    slug = datetime.utcnow().strftime("%Y%m%d_%H%M")
+    slug = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M")
     xlsx_path = f"output/products/kit_{slug}.xlsx"
     md_path = f"output/products/listing_{slug}.md"
 
-    # Build formatted Excel workbook
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = spec.get("sheet_name", "Dashboard")[:30]
@@ -61,7 +80,6 @@ def run_product_agent(niche_topic: str, store_url: str) -> dict:
 
     wb.save(xlsx_path)
 
-    # Save Gumroad listing copy
     with open(md_path, "w", encoding="utf-8") as f:
         f.write(f"# {spec['product_title']} (${spec['price_usd']})\n\n")
         f.write(spec["gumroad_description"])
