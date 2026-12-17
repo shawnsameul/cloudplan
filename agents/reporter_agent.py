@@ -27,9 +27,9 @@ def fetch_gumroad_metrics() -> dict:
     }
 
 def send_daily_report(product_res: dict, traffic_res: dict, sales_res: dict):
-    gmail_user = os.environ.get("GMAIL_USER")
-    gmail_pass = os.environ.get("GMAIL_APP_PASSWORD")
-    report_to = os.environ.get("REPORT_TO_EMAIL", gmail_user)
+    gmail_user = (os.environ.get("GMAIL_USER") or "").strip()
+    gmail_pass = (os.environ.get("GMAIL_APP_PASSWORD") or "").replace(" ", "").strip()
+    report_to = (os.environ.get("REPORT_TO_EMAIL") or gmail_user).strip()
 
     date_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     body = f"""CLOUDPLAN DAILY CEO BRIEFING ({date_str} UTC)
@@ -64,6 +64,13 @@ Next automated run scheduled in 24 hours via GitHub Actions.
     msg["From"] = gmail_user
     msg["To"] = report_to
 
-    with smtplib.SMTP_SSL("smtp.gmail.com", 465) as server:
-        server.login(gmail_user, gmail_pass)
-        server.send_message(msg)
+    try:
+        with smtplib.SMTP("smtp.gmail.com", 587, timeout=30) as server:
+            server.ehlo()
+            server.starttls()
+            server.ehlo()
+            server.login(gmail_user, gmail_pass)
+            server.send_message(msg)
+        print(f"Daily report emailed successfully to {report_to}.")
+    except Exception as e:
+        print(f"[ReporterAgent] Email dispatch failed (non-fatal): {e}")
