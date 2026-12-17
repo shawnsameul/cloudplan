@@ -1,9 +1,34 @@
 import os
 import json
+import time
 import requests
-from datetime import datetime
+from datetime import datetime, timezone
 from google import genai
 from google.genai import types
+
+MODEL_CHAIN = [
+    "gemini-3.5-flash-lite",
+    "gemini-3.6-flash",
+    "gemini-3.8-flash",
+    "gemini-3.1-flash-lite"
+]
+
+def generate_with_fallback(client, prompt: str) -> str:
+    last_err = None
+    for model_name in MODEL_CHAIN:
+        for attempt in range(2):
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(response_mime_type="application/json")
+                )
+                return response.text
+            except Exception as e:
+                last_err = e
+                print(f"[TrafficAgent] {model_name} attempt {attempt+1} failed: {e}")
+                time.sleep(3 * (attempt + 1))
+    raise RuntimeError(f"All models failed. Last error: {last_err}")
 
 def run_traffic_agent(niche_topic: str, store_url: str) -> dict:
     gemini_key = os.environ.get("GEMINI_API_KEY")
@@ -25,15 +50,10 @@ def run_traffic_agent(niche_topic: str, store_url: str) -> dict:
     }}
     """
 
-    response = client.models.generate_content(
-        model="gemini-3.5-flash-lite",
-        contents=prompt,
-        config=types.GenerateContentConfig(response_mime_type="application/json")
-    )
-
-    article = json.loads(response.text)
+    raw_text = generate_with_fallback(client, prompt)
+    article = json.loads(raw_text)
     os.makedirs("output/articles", exist_ok=True)
-    slug = datetime.utcnow().strftime("%Y%m%d")
+    slug = datetime.now(timezone.utc).strftime("%Y%m%d")
     with open(f"output/articles/post_{slug}.md", "w", encoding="utf-8") as f:
         f.write(f"# {article['title']}\n\n{article['body_markdown']}")
 
