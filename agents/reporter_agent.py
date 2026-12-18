@@ -1,13 +1,11 @@
 import os
-import smtplib
 import requests
-from email.mime.text import MIMEText
 from datetime import datetime, timedelta, timezone
 
 def fetch_gumroad_metrics() -> dict:
     token = os.environ.get("GUMROAD_ACCESS_TOKEN")
     if not token:
-        return {"status": "unconfigured", "total_sales_24h": 0, "revenue_usd": 0.0, "total_all_time": 0}
+        return {"status": "unconfigured", "total_sales_24h": 0, "revenue_usd": 0.0}
 
     since = (datetime.now(timezone.utc) - timedelta(hours=24)).strftime("%Y-%m-%d")
     res = requests.get(
@@ -27,9 +25,8 @@ def fetch_gumroad_metrics() -> dict:
     }
 
 def send_daily_report(product_res: dict, traffic_res: dict, sales_res: dict):
-    gmail_user = (os.environ.get("GMAIL_USER") or "").strip()
-    gmail_pass = (os.environ.get("GMAIL_APP_PASSWORD") or "").replace(" ", "").strip()
-    report_to = (os.environ.get("REPORT_TO_EMAIL") or gmail_user).strip()
+    resend_key = (os.environ.get("RESEND_API_KEY") or "").strip()
+    report_to = (os.environ.get("REPORT_TO_EMAIL") or "").strip()
 
     date_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     body = f"""CLOUDPLAN DAILY CEO BRIEFING ({date_str} UTC)
@@ -55,22 +52,25 @@ Next automated run scheduled in 24 hours via GitHub Actions.
 """
     print(body)
 
-    if not gmail_user or not gmail_pass:
-        print("Email credentials not configured; skipped SMTP dispatch.")
+    if not resend_key or not report_to:
+        print("RESEND_API_KEY or REPORT_TO_EMAIL missing; skipped email dispatch.")
         return
 
-    msg = MIMEText(body)
-    msg["Subject"] = f"[CloudPlan CEO] Daily Report - ${sales_res.get('revenue_usd', 0.0):.2f} | {date_str}"
-    msg["From"] = gmail_user
-    msg["To"] = report_to
-
     try:
-        with smtplib.SMTP("smtp.gmail.com", 587, timeout=30) as server:
-            server.ehlo()
-            server.starttls()
-            server.ehlo()
-            server.login(gmail_user, gmail_pass)
-            server.send_message(msg)
-        print(f"Daily report emailed successfully to {report_to}.")
+        res = requests.post(
+            "https://api.resend.com/emails",
+            headers={"Authorization": f"Bearer {resend_key}", "Content-Type": "application/json"},
+            json={
+                "from": "CloudPlan CEO <onboarding@resend.dev>",
+                "to": [report_to],
+                "subject": f"[CloudPlan CEO] Daily Report - ${sales_res.get('revenue_usd', 0.0):.2f} | {date_str}",
+                "text": body
+            },
+            timeout=20
+        )
+        if res.status_code in (200, 201):
+            print(f"Daily report sent via Resend to {report_to}.")
+        else:
+            print(f"[ReporterAgent] Resend error: {res.status_code} {res.text}")
     except Exception as e:
         print(f"[ReporterAgent] Email dispatch failed (non-fatal): {e}")
