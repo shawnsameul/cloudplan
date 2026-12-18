@@ -4,10 +4,14 @@ on:
   schedule:
     # Runs daily at 15:00 UTC (8:30 PM IST)
     - cron: '0 15 * * *'
-  workflow_dispatch:
+workflow_dispatch:
     inputs:
       force_product:
         description: 'Generate a new Excel product bundle now? (true/false)'
+        required: false
+        default: 'false'
+      force_ebook:
+        description: 'Generate a new PDF ebook now? (true/false)'
         required: false
         default: 'true'
 
@@ -41,6 +45,7 @@ jobs:
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           REPORT_TO_EMAIL: ${{ secrets.REPORT_TO_EMAIL }}
           FORCE_NEW_PRODUCT: ${{ github.event.inputs.force_product || 'false' }}
+          FORCE_NEW_EBOOK: ${{ github.event.inputs.force_ebook || 'false' }}
         run: python main_ceo.py
 
       - name: Commit generated products & articles
