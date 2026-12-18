@@ -2,9 +2,8 @@ name: Autonomous CEO Daily Loop
 
 on:
   schedule:
-    # Runs daily at 15:00 UTC (8:30 PM IST)
     - cron: '0 15 * * *'
-workflow_dispatch:
+  workflow_dispatch:
     inputs:
       force_product:
         description: 'Generate a new Excel product bundle now? (true/false)'
