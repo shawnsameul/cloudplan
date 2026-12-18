@@ -40,8 +40,6 @@ jobs:
           GUMROAD_ACCESS_TOKEN: ${{ secrets.GUMROAD_ACCESS_TOKEN }}
           GUMROAD_STORE_URL: ${{ secrets.GUMROAD_STORE_URL }}
           DEVTO_API_KEY: ${{ secrets.DEVTO_API_KEY }}
-          GMAIL_USER: ${{ secrets.GMAIL_USER }}
-          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           REPORT_TO_EMAIL: ${{ secrets.REPORT_TO_EMAIL }}
           FORCE_NEW_PRODUCT: ${{ github.event.inputs.force_product || 'false' }}
