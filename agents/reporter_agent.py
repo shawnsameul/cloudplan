@@ -1,4 +1,5 @@
 import os
+import base64
 import requests
 from datetime import datetime, timedelta, timezone
 
@@ -24,6 +25,16 @@ def fetch_gumroad_metrics() -> dict:
         "revenue_usd": round(revenue_cents / 100.0, 2)
     }
 
+def _build_attachment(file_path: str) -> dict | None:
+    if not file_path or not os.path.exists(file_path):
+        return None
+    with open(file_path, "rb") as f:
+        encoded = base64.b64encode(f.read()).decode("utf-8")
+    return {
+        "filename": os.path.basename(file_path),
+        "content": encoded
+    }
+
 def send_daily_report(product_res: dict, traffic_res: dict, sales_res: dict):
     resend_key = (os.environ.get("RESEND_API_KEY") or "").strip()
     report_to = (os.environ.get("REPORT_TO_EMAIL") or "").strip()
@@ -32,13 +43,21 @@ def send_daily_report(product_res: dict, traffic_res: dict, sales_res: dict):
     live_url = product_res.get("short_url", "https://shawnsamuel.gumroad.com")
     edit_url = product_res.get("edit_url", "https://app.gumroad.com/products")
     article_url = traffic_res.get("url", "#")
+    price_usd = product_res.get("price_usd", 7)
+
+    attachments = []
+    for key in ("pdf_path", "cover_path", "thumb_path"):
+        att = _build_attachment(product_res.get(key))
+        if att:
+            attachments.append(att)
 
     text_body = f"""CLOUDPLAN DAILY CEO BRIEFING ({date_str} UTC)
 Revenue (24h): ${sales_res.get('revenue_usd', 0.0):.2f} ({sales_res.get('total_sales_24h', 0)} sales)
-Product: {product_res.get('title', 'N/A')}
+Product: {product_res.get('title', 'N/A')} (${price_usd})
 Status: {product_res.get('status')}
-Review Live Page: {live_url}
-Edit / Attach PDF: {edit_url}
+URL: {live_url}
+Edit / Upload Files: {edit_url}
+Attachments Included: {len(attachments)} (PDF, Cover, Thumbnail)
 Traffic Article: {traffic_res.get('title', 'N/A')} ({article_url})
 """
     print(text_body)
@@ -48,43 +67,45 @@ Traffic Article: {traffic_res.get('title', 'N/A')} ({article_url})
         return
 
     html_body = f"""
-    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; color: #111; line-height: 1.5;">
-      <h2 style="border-bottom: 1px solid #eee; padding-bottom: 8px;">CloudPlan Daily CEO Briefing ({date_str})</h2>
-      
+    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:600px;margin:0 auto;color:#111;line-height:1.6;">
+      <h2 style="border-bottom:1px solid #eee;padding-bottom:8px;">CloudPlan Daily Launch ({date_str})</h2>
       <p><strong>1. Gumroad Sales (Last 24h):</strong> ${sales_res.get('revenue_usd', 0.0):.2f} ({sales_res.get('total_sales_24h', 0)} sales)</p>
-      
-      <p><strong>2. Today's Product:</strong> {product_res.get('title', 'N/A')}<br/>
-      <span style="color: #555;">Status: {product_res.get('status')} | PDF in Repo: <code>{product_res.get('xlsx_file', 'N/A')}</code></span></p>
-
-      <div style="margin: 20px 0;">
-        <a href="{live_url}" style="background-color: #111; color: #fff; padding: 12px 20px; text-decoration: none; border-radius: 6px; font-weight: 600; display: inline-block; margin-right: 10px;">
-          Review Live Product
-        </a>
-        <a href="{edit_url}" style="background-color: #f3f4f6; color: #111; padding: 12px 20px; text-decoration: none; border-radius: 6px; font-weight: 600; display: inline-block; border: 1px solid #d1d5db;">
-          Edit / Upload File
+      <p><strong>2. Today's Ebook:</strong> {product_res.get('title', 'N/A')} — <strong>${price_usd}</strong><br/>
+      <span style="color:#555;">Draft URL: <a href="{live_url}">{live_url}</a></span><br/>
+      <span style="color:#555;">Status: {product_res.get('status')}</span></p>
+      <p style="background:#f3f4f6;padding:10px 14px;border-radius:6px;font-size:14px;">
+        <strong>Attached to this email ({len(attachments)} files):</strong><br/>
+        Download the <strong>PDF</strong>, <strong>1280x720 Cover</strong>, and <strong>600x600 Thumbnail</strong> below, click the button, upload them, and hit <strong>Publish</strong>.
+      </p>
+      <div style="margin:20px 0;">
+        <a href="{edit_url}" style="background-color:#111;color:#fff;padding:12px 20px;text-decoration:none;border-radius:6px;font-weight:600;display:inline-block;">
+          Open Draft &amp; Upload Files
         </a>
       </div>
-
-      <p><strong>3. Marketing (Dev.to):</strong> {traffic_res.get('title', 'N/A')}<br/>
-      <a href="{article_url}" style="color: #2563eb;">Read Published Article &rarr;</a></p>
+      <p><strong>3. Marketing Article (Dev.to):</strong> {traffic_res.get('title', 'N/A')}<br/>
+      <a href="{article_url}" style="color:#2563eb;">Read Published Article &rarr;</a></p>
     </div>
     """
+
+    payload = {
+        "from": "CloudPlan CEO <onboarding@resend.dev>",
+        "to": [report_to],
+        "subject": f"[CloudPlan Draft] {product_res.get('title', date_str)} (${price_usd})",
+        "text": text_body,
+        "html": html_body
+    }
+    if attachments:
+        payload["attachments"] = attachments
 
     try:
         res = requests.post(
             "https://api.resend.com/emails",
             headers={"Authorization": f"Bearer {resend_key}", "Content-Type": "application/json"},
-            json={
-                "from": "CloudPlan CEO <onboarding@resend.dev>",
-                "to": [report_to],
-                "subject": f"[CloudPlan QA] Review Today's Launch - {product_res.get('title', date_str)}",
-                "text": text_body,
-                "html": html_body
-            },
-            timeout=20
+            json=payload,
+            timeout=30
         )
         if res.status_code in (200, 201):
-            print(f"Daily HTML report sent via Resend to {report_to}.")
+            print(f"Daily email with {len(attachments)} attachments sent via Resend to {report_to}.")
         else:
             print(f"[ReporterAgent] Resend error: {res.status_code} {res.text}")
     except Exception as e:
