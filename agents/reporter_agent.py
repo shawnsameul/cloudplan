@@ -29,32 +29,46 @@ def send_daily_report(product_res: dict, traffic_res: dict, sales_res: dict):
     report_to = (os.environ.get("REPORT_TO_EMAIL") or "").strip()
 
     date_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    body = f"""CLOUDPLAN DAILY CEO BRIEFING ({date_str} UTC)
-==================================================
+    live_url = product_res.get("short_url", "https://shawnsamuel.gumroad.com")
+    edit_url = product_res.get("edit_url", "https://app.gumroad.com/products")
+    article_url = traffic_res.get("url", "#")
 
-1. REVENUE & SALES (GUMROAD)
-- API Status: {sales_res.get('status')}
-- Sales (Last 24h): {sales_res.get('total_sales_24h', 0)}
-- Revenue (Last 24h): ${sales_res.get('revenue_usd', 0.0):.2f}
-
-2. TRAFFIC & CONTENT AGENT
-- Status: {traffic_res.get('status')}
-- Article Title: {traffic_res.get('title', 'N/A')}
-- Live URL: {traffic_res.get('url', 'Saved in repo output/articles/')}
-
-3. PRODUCT ARCHITECT AGENT
-- Status: {product_res.get('status')}
-- Asset Generated: {product_res.get('title', 'No new product scheduled today')}
-- File Path: {product_res.get('xlsx_file', 'N/A')}
-
-==================================================
-Next automated run scheduled in 24 hours via GitHub Actions.
+    text_body = f"""CLOUDPLAN DAILY CEO BRIEFING ({date_str} UTC)
+Revenue (24h): ${sales_res.get('revenue_usd', 0.0):.2f} ({sales_res.get('total_sales_24h', 0)} sales)
+Product: {product_res.get('title', 'N/A')}
+Status: {product_res.get('status')}
+Review Live Page: {live_url}
+Edit / Attach PDF: {edit_url}
+Traffic Article: {traffic_res.get('title', 'N/A')} ({article_url})
 """
-    print(body)
+    print(text_body)
 
     if not resend_key or not report_to:
         print("RESEND_API_KEY or REPORT_TO_EMAIL missing; skipped email dispatch.")
         return
+
+    html_body = f"""
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; color: #111; line-height: 1.5;">
+      <h2 style="border-bottom: 1px solid #eee; padding-bottom: 8px;">CloudPlan Daily CEO Briefing ({date_str})</h2>
+      
+      <p><strong>1. Gumroad Sales (Last 24h):</strong> ${sales_res.get('revenue_usd', 0.0):.2f} ({sales_res.get('total_sales_24h', 0)} sales)</p>
+      
+      <p><strong>2. Today's Product:</strong> {product_res.get('title', 'N/A')}<br/>
+      <span style="color: #555;">Status: {product_res.get('status')} | PDF in Repo: <code>{product_res.get('xlsx_file', 'N/A')}</code></span></p>
+
+      <div style="margin: 20px 0;">
+        <a href="{live_url}" style="background-color: #111; color: #fff; padding: 12px 20px; text-decoration: none; border-radius: 6px; font-weight: 600; display: inline-block; margin-right: 10px;">
+          Review Live Product
+        </a>
+        <a href="{edit_url}" style="background-color: #f3f4f6; color: #111; padding: 12px 20px; text-decoration: none; border-radius: 6px; font-weight: 600; display: inline-block; border: 1px solid #d1d5db;">
+          Edit / Upload File
+        </a>
+      </div>
+
+      <p><strong>3. Marketing (Dev.to):</strong> {traffic_res.get('title', 'N/A')}<br/>
+      <a href="{article_url}" style="color: #2563eb;">Read Published Article &rarr;</a></p>
+    </div>
+    """
 
     try:
         res = requests.post(
@@ -63,13 +77,14 @@ Next automated run scheduled in 24 hours via GitHub Actions.
             json={
                 "from": "CloudPlan CEO <onboarding@resend.dev>",
                 "to": [report_to],
-                "subject": f"[CloudPlan CEO] Daily Report - ${sales_res.get('revenue_usd', 0.0):.2f} | {date_str}",
-                "text": body
+                "subject": f"[CloudPlan QA] Review Today's Launch - {product_res.get('title', date_str)}",
+                "text": text_body,
+                "html": html_body
             },
             timeout=20
         )
         if res.status_code in (200, 201):
-            print(f"Daily report sent via Resend to {report_to}.")
+            print(f"Daily HTML report sent via Resend to {report_to}.")
         else:
             print(f"[ReporterAgent] Resend error: {res.status_code} {res.text}")
     except Exception as e:
