@@ -1,15 +1,16 @@
 import os
 import json
 import time
-from datetime import datetime, timezone
 from google import genai
 from google.genai import types
 from agents.ebook_agent import run_ebook_agent
-from agents.gumroad_agent import create_gumroad_draft
+from agents.gumroad_agent import create_and_publish_gumroad_product
 from agents.traffic_agent import run_traffic_agent
 from agents.reporter_agent import fetch_gumroad_metrics, send_daily_report
 
 HISTORY_FILE = "output/ebook_history.json"
+DEFAULT_STORE_URL = "https://shawnsamuel.gumroad.com/l/financialcommand"
+
 MODEL_CHAIN = [
     "gemini-3.5-flash-lite",
     "gemini-3.6-flash",
@@ -30,6 +31,9 @@ def save_history(history: list):
 
 def pick_trending_unique_topic(history: list) -> str:
     api_key = os.environ.get("GEMINI_API_KEY")
+    if not api_key:
+        raise RuntimeError("GEMINI_API_KEY is missing from environment variables.")
+
     client = genai.Client(api_key=api_key, http_options=types.HttpOptions(api_version="v1"))
 
     prompt = f"""
@@ -56,7 +60,7 @@ def pick_trending_unique_topic(history: list) -> str:
     raise RuntimeError("Could not generate a unique trending topic.")
 
 def main():
-    default_store = os.environ.get("GUMROAD_STORE_URL", "https://shawnsamuel.gumroad.com/l/financialcommand")
+    default_store = os.environ.get("GUMROAD_STORE_URL", DEFAULT_STORE_URL)
     history = load_history()
 
     # 1. Pick a brand-new high-demand topic (never duplicated)
@@ -79,27 +83,29 @@ def main():
         with open(ebook_res["listing_file"], "r", encoding="utf-8") as f:
             description = f.read()
 
-    # 3. Create Draft Product on Gumroad (awaiting shareholder approval to attach PDF & publish)
-    gumroad_res = create_gumroad_draft(
+    # 3. Create and publish the product on Gumroad
+    gumroad_res = create_and_publish_gumroad_product(
         title=ebook_res["title"],
         description=description,
         price_usd=15,
-        tags=["ebook", "business", "productivity", "guide"]
+        pdf_path=ebook_res.get("pdf_file")
     )
-    print(f"[MainCEO] Gumroad draft result: {gumroad_res}")
+    print(f"[MainCEO] Gumroad publish result: {gumroad_res}")
 
-    # Use new Gumroad link if created, otherwise fallback to store URL
+    # Use live Gumroad link if created, otherwise fallback to store URL
     marketing_url = gumroad_res.get("short_url") or default_store
 
     # 4. Market the ebook link for free on Dev.to
     traffic_res = run_traffic_agent(todays_topic, marketing_url)
 
-    # 5. Send Shareholder Approval Briefing via Resend
+    # 5. Send HTML QA Review Email via Resend with Review & Edit buttons
     sales_res = fetch_gumroad_metrics()
     product_summary = {
         "status": f"{ebook_res['status']} | Gumroad: {gumroad_res.get('status')}",
-        "title": f"{ebook_res['title']} (Edit & Attach PDF: {gumroad_res.get('edit_url', 'Check Gumroad')})",
-        "xlsx_file": ebook_res.get("pdf_file", "N/A")
+        "title": ebook_res["title"],
+        "xlsx_file": ebook_res.get("pdf_file", "N/A"),
+        "short_url": gumroad_res.get("short_url", default_store),
+        "edit_url": gumroad_res.get("edit_url", "https://app.gumroad.com/products")
     }
     send_daily_report(product_summary, traffic_res, sales_res)
 
