@@ -1,4 +1,5 @@
 import os
+import re
 import json
 import time
 from datetime import datetime, timezone
@@ -15,6 +16,18 @@ MODEL_CHAIN = [
     "gemini-3.8-flash",
     "gemini-3.1-flash-lite"
 ]
+
+def slugify(text: str, max_words: int = 4) -> str:
+    clean = re.sub(r"[^a-zA-Z0-9\s-]", "", text).lower().strip()
+    words = [w for w in clean.split() if len(w) > 1][:max_words]
+    return "-".join(words) if words else f"ebook-{datetime.now(timezone.utc).strftime('%m%d')}"
+
+def clamp_price(raw_price, min_usd: int = 4, max_usd: int = 10) -> int:
+    try:
+        val = int(round(float(raw_price)))
+    except (TypeError, ValueError):
+        val = 7
+    return max(min_usd, min(max_usd, val))
 
 def generate_with_fallback(client, prompt: str, mime_type: str = "application/json") -> str:
     last_err = None
@@ -41,15 +54,15 @@ def run_ebook_agent(niche_topic: str, store_url: str) -> dict:
 
     client = genai.Client(api_key=api_key, http_options=types.HttpOptions(api_version="v1"))
 
-    # Step 1: Generate ebook blueprint and chapter outline
     outline_prompt = f"""
     Design a practical, high-value B2B operational playbook ebook for: "{niche_topic}".
     Return ONLY valid JSON:
     {{
-        "title": "Actionable Ebook Title",
-        "subtitle": "Clear outcome-focused subtitle",
-        "price_usd": 15,
-        "gumroad_description": "Persuasive Markdown sales copy for Gumroad highlighting who this is for, key takeaways, and chapter list",
+        "title": "Clear, punchy ebook title (5-8 words)",
+        "subtitle": "Outcome-focused subtitle",
+        "url_slug": "short-meaningful-slug-no-numbers",
+        "price_usd": 7,
+        "gumroad_description": "Clean Markdown sales copy with an opening hook, ### What You Will Learn bullet list, ### Who This Is For bullet list, and ### What Is Included section.",
         "chapters": [
             "Chapter 1: Foundations & Core Metrics",
             "Chapter 2: Step-by-Step Implementation Framework",
@@ -57,10 +70,15 @@ def run_ebook_agent(niche_topic: str, store_url: str) -> dict:
             "Chapter 4: Templates, Checklists & Action Plan"
         ]
     }}
+    IMPORTANT:
+    - price_usd MUST be an integer between 4 and 10 inclusive.
+    - url_slug MUST be lowercase letters and hyphens only (2-4 words, meaningful to the product, NO random codes or dates).
     """
     spec = json.loads(generate_with_fallback(client, outline_prompt, "application/json"))
 
-    # Step 2: Generate each chapter sequentially for depth
+    price_usd = clamp_price(spec.get("price_usd", 7), 4, 10)
+    custom_slug = slugify(spec.get("url_slug") or spec["title"])
+
     chapter_contents = []
     for chapter_title in spec.get("chapters", []):
         ch_prompt = f"""
@@ -71,11 +89,9 @@ def run_ebook_agent(niche_topic: str, store_url: str) -> dict:
         text = generate_with_fallback(client, ch_prompt, mime_type=None)
         chapter_contents.append((chapter_title, text))
 
-    # Step 3: Compile into a clean PDF
     os.makedirs("output/ebooks", exist_ok=True)
-    slug = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M")
-    pdf_path = f"output/ebooks/ebook_{slug}.pdf"
-    md_path = f"output/ebooks/ebook_listing_{slug}.md"
+    pdf_path = f"output/ebooks/{custom_slug}.pdf"
+    md_path = f"output/ebooks/{custom_slug}_listing.md"
 
     doc = SimpleDocTemplate(pdf_path, pagesize=LETTER, rightMargin=54, leftMargin=54, topMargin=54, bottomMargin=54)
     styles = getSampleStyleSheet()
@@ -103,15 +119,15 @@ def run_ebook_agent(niche_topic: str, store_url: str) -> dict:
 
     doc.build(story)
 
-    # Save Gumroad listing copy
     with open(md_path, "w", encoding="utf-8") as f:
-        f.write(f"# {spec['title']} (${spec['price_usd']})\n\n")
-        f.write(f"*{spec['subtitle']}*\n\n")
         f.write(spec["gumroad_description"])
 
     return {
         "status": "created",
         "title": spec["title"],
+        "subtitle": spec["subtitle"],
+        "slug": custom_slug,
+        "price_usd": price_usd,
         "pdf_file": pdf_path,
         "listing_file": md_path
     }
