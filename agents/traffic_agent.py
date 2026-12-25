@@ -1,8 +1,8 @@
 import os
+import re
 import json
 import time
 import requests
-from datetime import datetime, timezone
 from google import genai
 from google.genai import types
 
@@ -13,67 +13,89 @@ MODEL_CHAIN = [
     "gemini-3.1-flash-lite"
 ]
 
-def generate_with_fallback(client, prompt: str) -> str:
+def _safe_parse_json(raw_text: str) -> dict:
+    text = raw_text.strip()
+    # Strip markdown code fences if present
+    if text.startswith("```"):
+        text = re.sub(r"^```(?:json)?\s*", "", text)
+        text = re.sub(r"\s*```$", "", text)
+    try:
+        return json.loads(text, strict=False)
+    except json.JSONDecodeError:
+        # Escape stray backslashes that aren't valid JSON escape sequences
+        sanitized = re.sub(r'\\(?!["\\/bfnrtu])', r'\\\\', text)
+        return json.loads(sanitized, strict=False)
+
+def run_traffic_agent(topic: str, store_url: str) -> dict:
+    api_key = os.environ.get("GEMINI_API_KEY")
+    devto_key = (os.environ.get("DEVTO_API_KEY") or "").strip()
+
+    if not api_key:
+        return {"status": "skipped", "title": topic, "reason": "GEMINI_API_KEY missing"}
+
+    client = genai.Client(api_key=api_key, http_options=types.HttpOptions(api_version="v1"))
+    prompt = f"""
+    Write a practical, SEO-friendly Dev.to article about: "{topic}".
+    Include a natural call-to-action at the end linking to: {store_url}
+    Return ONLY valid JSON:
+    {{
+        "title": "Engaging article title",
+        "tags": ["productivity", "ai", "automation", "business"],
+        "body_markdown": "Full article in clean Markdown (do NOT use stray backslashes or raw regex)."
+    }}
+    """
+
+    article = None
     last_err = None
     for model_name in MODEL_CHAIN:
         for attempt in range(2):
             try:
-                response = client.models.generate_content(
+                res = client.models.generate_content(
                     model=model_name,
                     contents=prompt,
                     config=types.GenerateContentConfig(response_mime_type="application/json")
                 )
-                return response.text
+                article = _safe_parse_json(res.text)
+                break
             except Exception as e:
                 last_err = e
                 print(f"[TrafficAgent] {model_name} attempt {attempt+1} failed: {e}")
-                time.sleep(3 * (attempt + 1))
-    raise RuntimeError(f"All models failed. Last error: {last_err}")
+                time.sleep(2 * (attempt + 1))
+        if article:
+            break
 
-def run_traffic_agent(niche_topic: str, store_url: str) -> dict:
-    gemini_key = os.environ.get("GEMINI_API_KEY")
-    devto_key = os.environ.get("DEVTO_API_KEY")
-
-    if not gemini_key:
-        return {"status": "skipped", "reason": "GEMINI_API_KEY missing"}
-
-    client = genai.Client(api_key=gemini_key, http_options=types.HttpOptions(api_version="v1"))
-
-    prompt = f"""
-    Write an actionable, SEO-optimized B2B operations guide related to: "{niche_topic}".
-    Include real formulas/SOP frameworks readers can use immediately, and naturally recommend downloading the full automated Excel & SOP bundle at {store_url}.
-    Return ONLY valid JSON:
-    {{
-        "title": "SEO-friendly title under 65 characters",
-        "tags": ["productivity", "management", "excel", "operations"],
-        "body_markdown": "Full 700-word practical guide in Markdown"
-    }}
-    """
-
-    raw_text = generate_with_fallback(client, prompt)
-    article = json.loads(raw_text)
-    os.makedirs("output/articles", exist_ok=True)
-    slug = datetime.now(timezone.utc).strftime("%Y%m%d")
-    with open(f"output/articles/post_{slug}.md", "w", encoding="utf-8") as f:
-        f.write(f"# {article['title']}\n\n{article['body_markdown']}")
+    if not article:
+        return {
+            "status": "error_non_fatal",
+            "title": topic,
+            "url": store_url,
+            "reason": str(last_err)
+        }
 
     if not devto_key:
-        return {"status": "draft_saved_only", "title": article["title"], "reason": "DEVTO_API_KEY not set"}
+        return {"status": "draft_only", "title": article.get("title", topic), "url": store_url}
 
-    res = requests.post(
-        "https://dev.to/api/articles",
-        headers={"api-key": devto_key, "Content-Type": "application/json"},
-        json={
-            "article": {
-                "title": article["title"],
-                "published": True,
-                "body_markdown": article["body_markdown"],
-                "tags": article.get("tags", ["productivity", "operations"])[:4]
+    try:
+        res = requests.post(
+            "[https://dev.to/api/articles](https://dev.to/api/articles)",
+            headers={"api-key": devto_key, "Content-Type": "application/json"},
+            json={
+                "article": {
+                    "title": article.get("title", topic),
+                    "published": True,
+                    "body_markdown": article.get("body_markdown", ""),
+                    "tags": article.get("tags", ["productivity", "ai"])[:4]
+                }
+            },
+            timeout=25
+        )
+        if res.status_code in (200, 201):
+            data = res.json()
+            return {
+                "status": "published",
+                "title": data.get("title", article.get("title")),
+                "url": data.get("url", store_url)
             }
-        },
-        timeout=30
-    )
-
-    if res.status_code in (200, 201):
-        return {"status": "published", "url": res.json().get("url"), "title": article["title"]}
-    return {"status": "publish_failed", "code": res.status_code, "error": res.text[:200]}
+        return {"status": f"devto_error_{res.status_code}", "title": article.get("title", topic), "url": store_url}
+    except Exception as e:
+        return {"status": "error_non_fatal", "title": article.get("title", topic), "url": store_url, "reason": str(e)}
