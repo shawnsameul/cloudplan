@@ -2,15 +2,12 @@ name: Autonomous CEO Daily Loop
 
 on:
   schedule:
+    # Runs daily at 15:00 UTC (8:30 PM IST)
     - cron: '0 15 * * *'
   workflow_dispatch:
     inputs:
-      force_product:
-        description: 'Generate a new Excel product bundle now? (true/false)'
-        required: false
-        default: 'false'
       force_ebook:
-        description: 'Generate a new PDF ebook now? (true/false)'
+        description: 'Force a new trending PDF ebook & Gumroad draft now? (true/false)'
         required: false
         default: 'true'
 
@@ -42,11 +39,10 @@ jobs:
           DEVTO_API_KEY: ${{ secrets.DEVTO_API_KEY }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           REPORT_TO_EMAIL: ${{ secrets.REPORT_TO_EMAIL }}
-          FORCE_NEW_PRODUCT: ${{ github.event.inputs.force_product || 'false' }}
           FORCE_NEW_EBOOK: ${{ github.event.inputs.force_ebook || 'false' }}
         run: python main_ceo.py
 
-      - name: Commit generated products & articles
+      - name: Commit generated products, history & articles
         run: |
           git config --local user.email "ceo-bot@users.noreply.github.com"
           git config --local user.name "CloudPlan CEO Agent"
