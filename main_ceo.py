@@ -4,7 +4,8 @@ import time
 from google import genai
 from google.genai import types
 from agents.ebook_agent import run_ebook_agent
-from agents.gumroad_agent import create_and_publish_gumroad_product
+from agents.visual_agent import generate_cover_and_thumbnail
+from agents.gumroad_agent import create_gumroad_draft
 from agents.traffic_agent import run_traffic_agent
 from agents.reporter_agent import fetch_gumroad_metrics, send_daily_report
 
@@ -63,49 +64,49 @@ def main():
     default_store = os.environ.get("GUMROAD_STORE_URL", DEFAULT_STORE_URL)
     history = load_history()
 
-    # 1. Pick a brand-new high-demand topic (never duplicated)
     todays_topic = pick_trending_unique_topic(history)
     print(f"[MainCEO] Today's unique trending topic: {todays_topic}")
 
-    # 2. Generate the PDF ebook + Gumroad sales listing
     ebook_res = run_ebook_agent(todays_topic, default_store)
     if ebook_res.get("status") != "created":
         print(f"[MainCEO] Ebook creation skipped/failed: {ebook_res}")
         return
 
-    # Save topic permanently to prevent future duplicates
     history.append(todays_topic)
     save_history(history)
 
-    # Read generated listing markdown for Gumroad description
-    description = ""
+    visuals = generate_cover_and_thumbnail(
+        title=ebook_res["title"],
+        subtitle=ebook_res.get("subtitle", todays_topic),
+        slug=ebook_res["slug"]
+    )
+
+    description_md = ""
     if ebook_res.get("listing_file") and os.path.exists(ebook_res["listing_file"]):
         with open(ebook_res["listing_file"], "r", encoding="utf-8") as f:
-            description = f.read()
+            description_md = f.read()
 
-    # 3. Create and publish the product on Gumroad
-    gumroad_res = create_and_publish_gumroad_product(
+    gumroad_res = create_gumroad_draft(
         title=ebook_res["title"],
-        description=description,
-        price_usd=15,
-        pdf_path=ebook_res.get("pdf_file")
+        description_md=description_md,
+        custom_permalink=ebook_res["slug"],
+        price_usd=ebook_res["price_usd"]
     )
-    print(f"[MainCEO] Gumroad publish result: {gumroad_res}")
+    print(f"[MainCEO] Gumroad draft result: {gumroad_res}")
 
-    # Use live Gumroad link if created, otherwise fallback to store URL
-    marketing_url = gumroad_res.get("short_url") or default_store
-
-    # 4. Market the ebook link for free on Dev.to
-    traffic_res = run_traffic_agent(todays_topic, marketing_url)
-
-    # 5. Send HTML QA Review Email via Resend with Review & Edit buttons
+    # Market the live store URL on Dev.to so readers never hit an unpublished draft
+    traffic_res = run_traffic_agent(todays_topic, default_store)
     sales_res = fetch_gumroad_metrics()
+
     product_summary = {
         "status": f"{ebook_res['status']} | Gumroad: {gumroad_res.get('status')}",
         "title": ebook_res["title"],
-        "xlsx_file": ebook_res.get("pdf_file", "N/A"),
+        "price_usd": gumroad_res.get("price_usd", ebook_res["price_usd"]),
         "short_url": gumroad_res.get("short_url", default_store),
-        "edit_url": gumroad_res.get("edit_url", "https://app.gumroad.com/products")
+        "edit_url": gumroad_res.get("edit_url", "https://app.gumroad.com/products"),
+        "pdf_path": ebook_res.get("pdf_file"),
+        "cover_path": visuals.get("cover_path"),
+        "thumb_path": visuals.get("thumb_path")
     }
     send_daily_report(product_summary, traffic_res, sales_res)
 
