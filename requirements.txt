@@ -1,6 +1,5 @@
-google-genai>=1.0.0
-openpyxl>=3.1.2
-requests>=2.31.0
-reportlab>=4.2.0
-Pillow>=10.4.0
-markdown>=3.7
+google-genai
+requests
+reportlab
+Pillow
+Markdown
