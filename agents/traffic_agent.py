@@ -15,14 +15,12 @@ MODEL_CHAIN = [
 
 def _safe_parse_json(raw_text: str) -> dict:
     text = raw_text.strip()
-    # Strip markdown code fences if present
     if text.startswith("```"):
         text = re.sub(r"^```(?:json)?\s*", "", text)
         text = re.sub(r"\s*```$", "", text)
     try:
         return json.loads(text, strict=False)
     except json.JSONDecodeError:
-        # Escape stray backslashes that aren't valid JSON escape sequences
         sanitized = re.sub(r'\\(?!["\\/bfnrtu])', r'\\\\', text)
         return json.loads(sanitized, strict=False)
 
@@ -36,7 +34,7 @@ def run_traffic_agent(topic: str, store_url: str) -> dict:
     client = genai.Client(api_key=api_key, http_options=types.HttpOptions(api_version="v1"))
     prompt = f"""
     Write a practical, SEO-friendly Dev.to article about: "{topic}".
-    Include a natural call-to-action at the end linking to: {store_url}
+    Include a natural call-to-action at the end inviting readers to explore the full catalog of practical B2B playbooks and operational templates at: {store_url}
     Return ONLY valid JSON:
     {{
         "title": "Engaging article title",
