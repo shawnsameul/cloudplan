@@ -3,3 +3,4 @@ requests
 reportlab
 Pillow
 Markdown
+matplotlib
