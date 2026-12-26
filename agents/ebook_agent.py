@@ -75,6 +75,44 @@ def clamp_price(raw_price, min_usd: int = 4, max_usd: int = 10) -> int:
     return max(min_usd, min(max_usd, val))
 
 
+def _normalize_gumroad_tags(raw_tags, fallback_topic: str = "", limit: int = 5) -> list:
+    candidates = []
+    if isinstance(raw_tags, str):
+        candidates = [t.strip() for t in raw_tags.split(",")]
+    elif isinstance(raw_tags, (list, tuple)):
+        candidates = [str(t).strip() for t in raw_tags]
+
+    cleaned = []
+    seen = set()
+    for tag in candidates:
+        t = re.sub(r"^#+", "", tag).strip().lower()
+        t = re.sub(r"\s+", " ", t)
+        t = re.sub(r"[^a-z0-9\s-]", "", t).strip()
+        if t and t not in seen:
+            seen.add(t)
+            cleaned.append(t[:32])
+        if len(cleaned) >= limit:
+            break
+
+    if not cleaned:
+        fallback_words = [w for w in slugify(fallback_topic, max_words=3).split("-") if w]
+        defaults = [
+            " ".join(fallback_words[:2]) if fallback_words else "b2b",
+            "ai automation",
+            "productivity",
+            "playbook",
+            "business",
+        ]
+        for d in defaults:
+            if d not in seen:
+                seen.add(d)
+                cleaned.append(d)
+            if len(cleaned) >= limit:
+                break
+
+    return cleaned[:limit]
+
+
 def _safe_parse_json(raw_text: str) -> dict:
     text = (raw_text or "").strip()
     if text.startswith("```"):
@@ -585,6 +623,7 @@ def run_ebook_agent(niche_topic: str, store_url: str) -> dict:
         "tagline": "SHORT CATEGORY BADGE (3-5 words, uppercase)",
         "url_slug": "short-meaningful-slug-no-numbers",
         "price_usd": 9,
+        "gumroad_tags": ["tag one", "tag two", "tag three", "tag four", "tag five"],
         "front_summary": "2-3 compelling sentences explaining why this guide matters now and how a busy operator gets value fast.",
         "who_this_is_for": [
             {{"role": "Role 1", "challenge": "Specific pain point", "win": "Tangible outcome"}},
@@ -610,12 +649,14 @@ def run_ebook_agent(niche_topic: str, store_url: str) -> dict:
     }}
     RULES:
     - price_usd MUST be an integer between 4 and 10 inclusive.
+    - gumroad_tags MUST contain exactly 5 lowercase, high-intent Gumroad search tags (1-3 words each, no # symbol).
     - url_slug MUST be lowercase letters and hyphens only (2-4 meaningful words, NO random codes or dates).
     - Chapters MUST progress logically from Foundations -> Strategy -> Systems/Workflows -> Execution -> Measurement -> Pitfalls -> Scaling -> Governance/Action Plan, with zero overlap.
     """
     spec = _generate_json_with_fallback(client, outline_prompt)
     price_usd = clamp_price(spec.get("price_usd", 9), 4, 10)
     custom_slug = slugify(spec.get("url_slug") or spec["title"])
+    gumroad_tags = _normalize_gumroad_tags(spec.get("gumroad_tags"), fallback_topic=niche_topic, limit=5)
     planned_chapters = (spec.get("chapters") or [])[:8]
     if len(planned_chapters) < 8:
         defaults = [
@@ -1066,6 +1107,7 @@ def run_ebook_agent(niche_topic: str, store_url: str) -> dict:
         "subtitle": spec["subtitle"],
         "slug": custom_slug,
         "price_usd": price_usd,
+        "tags": gumroad_tags,
         "pdf_file": pdf_path,
         "listing_file": md_path,
         "page_count": page_count,
