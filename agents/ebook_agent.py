@@ -238,7 +238,7 @@ def _build_styles() -> dict:
         "check": ParagraphStyle(
             "Check", parent=base["Normal"], fontName="Helvetica",
             fontSize=8.9, leading=12.6, textColor=HexColor(HEX_TEXT),
-            leftIndent=14, firstLineIndent=-12, spaceAfter=3
+            leftIndent=0, firstLineIndent=0, spaceAfter=0
         ),
         "kpi_val": ParagraphStyle(
             "KpiVal", parent=base["Normal"], fontName="Helvetica-Bold",
@@ -827,7 +827,7 @@ def run_ebook_agent(niche_topic: str, store_url: str) -> dict:
         ))
         story.append(Spacer(1, 18))
         story.append(_safe_para(
-            f"Published by <b>CloudPlan Ops</b> ({datetime.now(timezone.utc).strftime('%B %Y')})  •  Storefront: {store_url}<br/>"
+            f"Published by **CloudPlan Ops** ({datetime.now(timezone.utc).strftime('%B %Y')})  •  Storefront: {store_url}\n"
             "Note: Charts marked as illustrative benchmarks model representative operational patterns for planning and education purposes. "
             "Adapt targets and formulas to your organization's historical data.",
             ParagraphStyle("Legal", parent=styles["caption"], alignment=TA_LEFT, fontSize=7.6, leading=11)
@@ -922,10 +922,28 @@ def run_ebook_agent(niche_topic: str, store_url: str) -> dict:
             # Chapter Action Checklist + Quick Win
             bottom_blocks = []
             if ch.get("checklist"):
-                ck_items = [_safe_para("IMPLEMENTATION CHECKLIST", styles["table_title"])]
+                ck_header = _safe_para("IMPLEMENTATION CHECKLIST", styles["table_title"])
+                ck_rows = []
                 for c_item in ch["checklist"]:
-                    ck_items.append(_safe_para(f"☐  {c_item}", styles["check"]))
-                ck_box = Table([[ck_items]], colWidths=[CONTENT_W])
+                    box_cell = Table([[""]], colWidths=[9], rowHeights=[9])
+                    box_cell.setStyle(TableStyle([
+                        ("BOX", (0, 0), (-1, -1), 1.0, HexColor(HEX_EMERALD_DARK)),
+                        ("BACKGROUND", (0, 0), (-1, -1), HexColor("#FFFFFF")),
+                        ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                        ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                        ("TOPPADDING", (0, 0), (-1, -1), 0),
+                        ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
+                    ]))
+                    ck_rows.append([box_cell, _safe_para(c_item, styles["check"])])
+                ck_inner = Table(ck_rows, colWidths=[18, CONTENT_W - 42])
+                ck_inner.setStyle(TableStyle([
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                    ("TOPPADDING", (0, 0), (-1, -1), 2.5),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5),
+                ]))
+                ck_box = Table([[[ck_header, Spacer(1, 2), ck_inner]]], colWidths=[CONTENT_W])
                 ck_box.setStyle(TableStyle([
                     ("BACKGROUND", (0, 0), (-1, -1), HexColor(HEX_ICE)),
                     ("BOX", (0, 0), (-1, -1), 0.5, HexColor(HEX_BORDER)),
@@ -1010,7 +1028,7 @@ def run_ebook_agent(niche_topic: str, store_url: str) -> dict:
             _safe_para("READY TO GO FURTHER?", ParagraphStyle("CtaKick", parent=styles["kicker"], alignment=TA_CENTER)),
             _safe_para("Explore More CloudPlan Ops Playbooks", ParagraphStyle("CtaH", parent=styles["front_title"], fontSize=18, alignment=TA_CENTER)),
             _safe_para(
-                f"Browse our growing library of practical B2B playbooks, templates, and AI workflow guides designed to save operators hours every week.<br/><br/><b>{store_url}</b>",
+                f"Browse our growing library of practical B2B playbooks, templates, and AI workflow guides designed to save operators hours every week.\n\n**{store_url}**",
                 styles["cta_center"]
             ),
         ]
