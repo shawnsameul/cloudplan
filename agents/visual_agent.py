@@ -173,18 +173,18 @@ def generate_cover_and_thumbnail(title: str, subtitle: str, slug: str, page_coun
     draw.text((99, 95), "CLOUDPLAN OPS", fill=(10, 28, 46, 255), font=_load_font(20, bold=True))
     draw.text((322, 98), badge_text, fill=(186, 210, 232, 255), font=_load_font(18, bold=True))
 
-    title_font = _load_font(54, bold=True)
-    sub_font = _load_font(26, bold=False)
+    title_font = _load_font(48, bold=True)
+    sub_font = _load_font(25, bold=False)
 
-    y_pos = 185
-    for line in textwrap.wrap(title, width=25)[:3]:
+    y_pos = 188
+    for line in textwrap.wrap(title, width=21)[:3]:
         draw.text((76, y_pos), line, fill=(255, 255, 255, 255), font=title_font)
-        y_pos += 68
+        y_pos += 62
 
     draw.rectangle([76, y_pos + 16, 340, y_pos + 23], fill=(16, 185, 129, 255))
     y_pos += 46
 
-    for line in textwrap.wrap(subtitle, width=46)[:3]:
+    for line in textwrap.wrap(subtitle, width=42)[:3]:
         draw.text((76, y_pos), line, fill=(214, 228, 242, 255), font=sub_font)
         y_pos += 38
 
@@ -199,21 +199,21 @@ def generate_cover_and_thumbnail(title: str, subtitle: str, slug: str, page_coun
         draw.text((px + 17, 603), pill, fill=(235, 245, 255, 255), font=pill_font)
         px += pw + 14
 
-    # Mockup book card on right
-    draw.rounded_rectangle([914, 124, 1204, 604], radius=20, fill=(6, 18, 30, 130))
-    draw.rounded_rectangle([902, 112, 1192, 592], radius=20, fill=(14, 38, 62, 255), outline=(16, 185, 129, 230), width=3)
-    draw.text((936, 152), "INSIDE THIS GUIDE", fill=(52, 211, 153, 255), font=_load_font(19, bold=True))
+    # Mockup book card on right (shifted right for generous title breathing room)
+    draw.rounded_rectangle([934, 124, 1220, 604], radius=20, fill=(6, 18, 30, 130))
+    draw.rounded_rectangle([922, 112, 1208, 592], radius=20, fill=(14, 38, 62, 255), outline=(16, 185, 129, 230), width=3)
+    draw.text((954, 152), "INSIDE THIS GUIDE", fill=(52, 211, 153, 255), font=_load_font(19, bold=True))
 
     bar_base = 395
     for i, bh in enumerate([58, 92, 78, 124, 148]):
-        bx = 938 + i * 44
+        bx = 956 + i * 44
         col = (16, 185, 129, 255) if i >= 3 else (79, 129, 189, 230)
         draw.rounded_rectangle([bx, bar_base - bh, bx + 30, bar_base], radius=6, fill=col)
 
     for j in range(3):
         ly = 432 + j * 36
-        lw = [196, 168, 214][j]
-        draw.rounded_rectangle([936, ly, 936 + lw, ly + 15], radius=6, fill=(195, 214, 232, 95))
+        lw = [194, 166, 210][j]
+        draw.rounded_rectangle([954, ly, 954 + lw, ly + 15], radius=6, fill=(195, 214, 232, 95))
 
     cover.convert("RGB").save(cover_path, format="PNG", optimize=True)
 
@@ -286,6 +286,7 @@ def generate_chapter_visual(spec: dict, output_path: str) -> str:
     primary_name = str(spec.get("primary_name") or "Target / Optimized").strip()
     secondary_name = str(spec.get("secondary_name") or "Baseline").strip()
     unit = str(spec.get("unit") or "").strip()
+    unit_disp = f" {unit}" if (unit and unit[0].isalpha()) else unit
 
     fig = None
     try:
@@ -399,7 +400,8 @@ def generate_chapter_visual(spec: dict, output_path: str) -> str:
                 elif px < 22:
                     ha = "left"
                     offset_x = 2
-                ax.text(px + offset_x, py + 4.5, lbl, fontsize=8, fontweight="bold", color=NAVY, ha=ha, zorder=5)
+                text_y = py - 8.5 if py > 80 else py + 4.8
+                ax.text(px + offset_x, text_y, lbl, fontsize=8, fontweight="bold", color=NAVY, ha=ha, zorder=5)
 
             _style_axes(ax, title, subtitle)
             ax.set_xlabel(x_label or "Implementation Effort (Low → High)", fontsize=9, color=TEXT_DARK, labelpad=6)
@@ -435,7 +437,7 @@ def generate_chapter_visual(spec: dict, output_path: str) -> str:
                     linewidth=0, facecolor=col
                 )
                 ax.add_patch(rect)
-                val_str = f"{values[i]:g}{unit}"
+                val_str = f"{values[i]:g}{unit_disp}"
                 ax.text(0, y, f"{labels[i]}  —  {val_str}", fontsize=8.8, fontweight="bold",
                         color="white", ha="center", va="center")
 
@@ -459,14 +461,20 @@ def generate_chapter_visual(spec: dict, output_path: str) -> str:
                 ax.legend(frameon=False, fontsize=8.2, loc="upper left")
 
             for xi, yi in zip(x, values):
-                ax.annotate(f"{yi:g}{unit}", (xi, yi), textcoords="offset points", xytext=(0, 8),
+                ax.annotate(f"{yi:g}{unit_disp}", (xi, yi), textcoords="offset points", xytext=(0, 8),
                             ha="center", fontsize=7.6, fontweight="bold", color=NAVY)
 
             ax.set_xticks(x)
             ax.set_xticklabels([textwrap.fill(lbl, width=12) for lbl in labels], fontsize=8.2)
             if y_label:
                 ax.set_ylabel(y_label, fontsize=9, color=TEXT_DARK)
-            ax.margins(y=0.22)
+            all_y = values + (secondary if len(secondary) == len(labels) else [])
+            max_y = max(all_y) if all_y and max(all_y) > 0 else 100
+            min_y = min(all_y) if all_y else 0
+            if min_y >= 0:
+                ax.set_ylim(0, max_y * 1.24)
+            else:
+                ax.margins(y=0.22)
 
         elif vtype == "barh":
             if not labels or len(values) != len(labels):
@@ -487,7 +495,7 @@ def generate_chapter_visual(spec: dict, output_path: str) -> str:
             max_v = max(values) if max(values) > 0 else 1
             for bar, val in zip(bars, values):
                 ax.text(val + max_v * 0.02, bar.get_y() + bar.get_height() / 2,
-                        f"{val:g}{unit}", va="center", fontsize=8.2, fontweight="bold", color=NAVY)
+                        f"{val:g}{unit_disp}", va="center", fontsize=8.2, fontweight="bold", color=NAVY)
             ax.set_xlim(0, max_v * 1.22)
             if x_label:
                 ax.set_xlabel(x_label, fontsize=9, color=TEXT_DARK)
@@ -508,23 +516,29 @@ def generate_chapter_visual(spec: dict, output_path: str) -> str:
                 bars1 = ax.bar([i + w / 2 for i in x], values, width=w, color=EMERALD, label=primary_name, zorder=3)
                 bars2 = ax.bar([i - w / 2 for i in x], secondary, width=w, color="#94A3B8", label=secondary_name, zorder=3)
                 for b, v in zip(bars1, values):
-                    ax.text(b.get_x() + b.get_width() / 2, v, f"{v:g}{unit}", ha="center", va="bottom",
+                    ax.text(b.get_x() + b.get_width() / 2, v, f"{v:g}{unit_disp}", ha="center", va="bottom",
                             fontsize=7.3, fontweight="bold", color=NAVY)
                 for b, v in zip(bars2, secondary):
-                    ax.text(b.get_x() + b.get_width() / 2, v, f"{v:g}{unit}", ha="center", va="bottom",
+                    ax.text(b.get_x() + b.get_width() / 2, v, f"{v:g}{unit_disp}", ha="center", va="bottom",
                             fontsize=7.0, color=TEXT_MUTED)
                 ax.legend(frameon=False, fontsize=8.2, loc="upper left")
             else:
                 bars = ax.bar(x, values, color=colors, width=0.55, zorder=3)
                 for b, v in zip(bars, values):
-                    ax.text(b.get_x() + b.get_width() / 2, v, f"{v:g}{unit}", ha="center", va="bottom",
+                    ax.text(b.get_x() + b.get_width() / 2, v, f"{v:g}{unit_disp}", ha="center", va="bottom",
                             fontsize=8.2, fontweight="bold", color=NAVY)
 
             ax.set_xticks(x)
             ax.set_xticklabels([textwrap.fill(lbl, width=13) for lbl in labels], fontsize=8.2)
             if y_label:
                 ax.set_ylabel(y_label, fontsize=9, color=TEXT_DARK)
-            ax.margins(y=0.22)
+            all_y = values + (secondary if len(secondary) == len(labels) else [])
+            max_y = max(all_y) if all_y and max(all_y) > 0 else 100
+            min_y = min(all_y) if all_y else 0
+            if min_y >= 0:
+                ax.set_ylim(0, max_y * 1.24)
+            else:
+                ax.margins(y=0.22)
 
         fig.savefig(output_path, format="PNG", dpi=200, bbox_inches="tight", pad_inches=0.2, facecolor="white")
     finally:
