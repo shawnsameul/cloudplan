@@ -44,6 +44,16 @@ def send_daily_report(product_res: dict, traffic_res: dict, sales_res: dict):
     edit_url = product_res.get("edit_url", "https://app.gumroad.com/products")
     article_url = traffic_res.get("url", "#")
     price_usd = product_res.get("price_usd", 7)
+    tags = [str(t).strip() for t in (product_res.get("tags") or []) if str(t).strip()]
+    tags_text = ", ".join(tags) if tags else "N/A"
+    if tags:
+        tags_pills_html = " ".join(
+            f'<span style="display:inline-block;background:#eef2ff;color:#1e3a8a;border:1px solid #c7d2fe;border-radius:999px;padding:2px 9px;font-size:12px;margin:2px 3px 2px 0;">{t}</span>'
+            for t in tags
+        )
+        tags_html_block = f'{tags_pills_html}<br/><span style="color:#555;font-size:12px;">Copy-paste: <code>{tags_text}</code></span>'
+    else:
+        tags_html_block = '<span style="color:#555;">N/A</span>'
 
     stats_parts = []
     if product_res.get("page_count"):
@@ -67,6 +77,7 @@ def send_daily_report(product_res: dict, traffic_res: dict, sales_res: dict):
     text_body = f"""CLOUDPLAN DAILY CEO BRIEFING ({date_str} UTC)
 Revenue (24h): ${sales_res.get('revenue_usd', 0.0):.2f} ({sales_res.get('total_sales_24h', 0)} sales)
 Product: {product_res.get('title', 'N/A')} (${price_usd})
+Gumroad Tags: {tags_text}
 Quality Stats: {stats_line}
 Status: {product_res.get('status')}
 URL: {live_url}
@@ -86,6 +97,7 @@ Traffic Article: {traffic_res.get('title', 'N/A')} ({article_url})
       <p><strong>1. Gumroad Sales (Last 24h):</strong> ${sales_res.get('revenue_usd', 0.0):.2f} ({sales_res.get('total_sales_24h', 0)} sales)</p>
       <p><strong>2. Today's Ebook:</strong> {product_res.get('title', 'N/A')} — <strong>${price_usd}</strong><br/>
       <span style="color:#059669;font-weight:600;">Edition Specs: {stats_line}</span><br/>
+      <strong>Gumroad Tags:</strong> {tags_html_block}<br/>
       <span style="color:#555;">Draft URL: <a href="{live_url}">{live_url}</a></span><br/>
       <span style="color:#555;">Status: {product_res.get('status')}</span></p>
       <p style="background:#f3f4f6;padding:10px 14px;border-radius:6px;font-size:14px;">
