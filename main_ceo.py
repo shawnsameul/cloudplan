@@ -1,6 +1,7 @@
 import os
 import json
 import time
+from datetime import datetime, timezone
 from google import genai
 from google.genai import types
 from agents.ebook_agent import run_ebook_agent
@@ -10,6 +11,7 @@ from agents.traffic_agent import run_traffic_agent
 from agents.reporter_agent import fetch_gumroad_metrics, send_daily_report
 
 HISTORY_FILE = "output/ebook_history.json"
+LAST_EBOOK_FILE = "output/last_ebook.json"
 DEFAULT_STORE_URL = "https://shawnsamuel.gumroad.com"
 
 MODEL_CHAIN = [
@@ -29,6 +31,17 @@ def save_history(history: list):
     os.makedirs("output", exist_ok=True)
     with open(HISTORY_FILE, "w", encoding="utf-8") as f:
         json.dump(history, f, indent=2)
+
+def load_last_ebook() -> dict:
+    if os.path.exists(LAST_EBOOK_FILE):
+        with open(LAST_EBOOK_FILE, "r", encoding="utf-8") as f:
+            return json.load(f)
+    return {}
+
+def save_last_ebook(data: dict):
+    os.makedirs("output", exist_ok=True)
+    with open(LAST_EBOOK_FILE, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2)
 
 def pick_trending_unique_topic(history: list) -> str:
     api_key = os.environ.get("GEMINI_API_KEY")
@@ -66,52 +79,67 @@ def pick_trending_unique_topic(history: list) -> str:
 
 def main():
     default_store = (os.environ.get("GUMROAD_STORE_URL") or DEFAULT_STORE_URL).strip()
+    force_new_ebook = os.environ.get("FORCE_NEW_EBOOK", "false").strip().lower() in ("1", "true", "yes")
+    today_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     history = load_history()
+    last_ebook = load_last_ebook()
 
-    todays_topic = pick_trending_unique_topic(history)
-    print(f"[MainCEO] Today's unique trending topic: {todays_topic}")
+    if not force_new_ebook and last_ebook.get("date") == today_utc and last_ebook.get("product_summary"):
+        todays_topic = last_ebook["topic"]
+        product_summary = dict(last_ebook["product_summary"])
+        product_summary["status"] = f"reused_today | {product_summary.get('status', 'created')}"
+        print(f"[MainCEO] FORCE_NEW_EBOOK is false and an ebook was already generated on {today_utc}; reusing '{todays_topic}'.")
+    else:
+        todays_topic = pick_trending_unique_topic(history)
+        print(f"[MainCEO] Today's unique trending topic: {todays_topic}")
 
-    ebook_res = run_ebook_agent(todays_topic, default_store)
-    if ebook_res.get("status") != "created":
-        print(f"[MainCEO] Ebook creation skipped/failed: {ebook_res}")
-        return
+        ebook_res = run_ebook_agent(todays_topic, default_store)
+        if ebook_res.get("status") != "created":
+            print(f"[MainCEO] Ebook creation skipped/failed: {ebook_res}")
+            return
 
-    history.append(todays_topic)
-    save_history(history)
+        history.append(todays_topic)
+        save_history(history)
 
-    visuals = generate_cover_and_thumbnail(
-        title=ebook_res["title"],
-        subtitle=ebook_res.get("subtitle", todays_topic),
-        slug=ebook_res["slug"]
-    )
+        visuals = generate_cover_and_thumbnail(
+            title=ebook_res["title"],
+            subtitle=ebook_res.get("subtitle", todays_topic),
+            slug=ebook_res["slug"]
+        )
 
-    description_md = ""
-    if ebook_res.get("listing_file") and os.path.exists(ebook_res["listing_file"]):
-        with open(ebook_res["listing_file"], "r", encoding="utf-8") as f:
-            description_md = f.read()
+        description_md = ""
+        if ebook_res.get("listing_file") and os.path.exists(ebook_res["listing_file"]):
+            with open(ebook_res["listing_file"], "r", encoding="utf-8") as f:
+                description_md = f.read()
 
-    gumroad_res = create_gumroad_draft(
-        title=ebook_res["title"],
-        description_md=description_md,
-        custom_permalink=ebook_res["slug"],
-        price_usd=ebook_res["price_usd"]
-    )
-    print(f"[MainCEO] Gumroad draft result: {gumroad_res}")
+        gumroad_res = create_gumroad_draft(
+            title=ebook_res["title"],
+            description_md=description_md,
+            custom_permalink=ebook_res["slug"],
+            price_usd=ebook_res["price_usd"]
+        )
+        print(f"[MainCEO] Gumroad draft result: {gumroad_res}")
+
+        product_summary = {
+            "status": f"{ebook_res['status']} | Gumroad: {gumroad_res.get('status')}",
+            "title": ebook_res["title"],
+            "price_usd": gumroad_res.get("price_usd", ebook_res["price_usd"]),
+            "short_url": gumroad_res.get("short_url", default_store),
+            "edit_url": gumroad_res.get("edit_url", "https://app.gumroad.com/products"),
+            "pdf_path": ebook_res.get("pdf_file"),
+            "cover_path": visuals.get("cover_path"),
+            "thumb_path": visuals.get("thumb_path")
+        }
+        save_last_ebook({
+            "date": today_utc,
+            "topic": todays_topic,
+            "product_summary": product_summary
+        })
 
     # Market the live storefront URL on Dev.to so readers never hit an unpublished draft
     traffic_res = run_traffic_agent(todays_topic, default_store)
     sales_res = fetch_gumroad_metrics()
 
-    product_summary = {
-        "status": f"{ebook_res['status']} | Gumroad: {gumroad_res.get('status')}",
-        "title": ebook_res["title"],
-        "price_usd": gumroad_res.get("price_usd", ebook_res["price_usd"]),
-        "short_url": gumroad_res.get("short_url", default_store),
-        "edit_url": gumroad_res.get("edit_url", "https://app.gumroad.com/products"),
-        "pdf_path": ebook_res.get("pdf_file"),
-        "cover_path": visuals.get("cover_path"),
-        "thumb_path": visuals.get("thumb_path")
-    }
     send_daily_report(product_summary, traffic_res, sales_res)
 
 if __name__ == "__main__":
