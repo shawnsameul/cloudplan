@@ -2,6 +2,7 @@ import os
 import re
 import json
 import time
+from datetime import datetime, timezone
 import requests
 from google import genai
 from google.genai import types
@@ -23,6 +24,16 @@ def _safe_parse_json(raw_text: str) -> dict:
     except json.JSONDecodeError:
         sanitized = re.sub(r'\\(?!["\\/bfnrtu])', r'\\\\', text)
         return json.loads(sanitized, strict=False)
+
+def _archive_article(title: str, body_markdown: str) -> str:
+    os.makedirs("output/articles", exist_ok=True)
+    date_tag = datetime.now(timezone.utc).strftime("%Y%m%d")
+    article_path = f"output/articles/post_{date_tag}.md"
+    body = body_markdown.strip()
+    content = body if body.startswith("# ") else f"# {title}\n\n{body}\n"
+    with open(article_path, "w", encoding="utf-8") as f:
+        f.write(content)
+    return article_path
 
 def run_traffic_agent(topic: str, store_url: str) -> dict:
     api_key = os.environ.get("GEMINI_API_KEY")
@@ -70,18 +81,27 @@ def run_traffic_agent(topic: str, store_url: str) -> dict:
             "reason": str(last_err)
         }
 
+    article_title = article.get("title", topic)
+    article_body = article.get("body_markdown", "")
+    article_path = _archive_article(article_title, article_body)
+
     if not devto_key:
-        return {"status": "draft_only", "title": article.get("title", topic), "url": store_url}
+        return {
+            "status": "draft_only",
+            "title": article_title,
+            "url": store_url,
+            "article_file": article_path
+        }
 
     try:
         res = requests.post(
-            "[https://dev.to/api/articles](https://dev.to/api/articles)",
+            "https://dev.to/api/articles",
             headers={"api-key": devto_key, "Content-Type": "application/json"},
             json={
                 "article": {
-                    "title": article.get("title", topic),
+                    "title": article_title,
                     "published": True,
-                    "body_markdown": article.get("body_markdown", ""),
+                    "body_markdown": article_body,
                     "tags": article.get("tags", ["productivity", "ai"])[:4]
                 }
             },
@@ -91,9 +111,22 @@ def run_traffic_agent(topic: str, store_url: str) -> dict:
             data = res.json()
             return {
                 "status": "published",
-                "title": data.get("title", article.get("title")),
-                "url": data.get("url", store_url)
+                "title": data.get("title", article_title),
+                "url": data.get("url", store_url),
+                "article_file": article_path
             }
-        return {"status": f"devto_error_{res.status_code}", "title": article.get("title", topic), "url": store_url}
+        print(f"[TrafficAgent] Dev.to error {res.status_code}: {res.text[:250]}")
+        return {
+            "status": f"devto_error_{res.status_code}",
+            "title": article_title,
+            "url": store_url,
+            "article_file": article_path
+        }
     except Exception as e:
-        return {"status": "error_non_fatal", "title": article.get("title", topic), "url": store_url, "reason": str(e)}
+        return {
+            "status": "error_non_fatal",
+            "title": article_title,
+            "url": store_url,
+            "article_file": article_path,
+            "reason": str(e)
+        }
