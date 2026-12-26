@@ -45,6 +45,19 @@ def send_daily_report(product_res: dict, traffic_res: dict, sales_res: dict):
     article_url = traffic_res.get("url", "#")
     price_usd = product_res.get("price_usd", 7)
 
+    stats_parts = []
+    if product_res.get("page_count"):
+        stats_parts.append(f"{product_res['page_count']} pages")
+    if product_res.get("chapter_count"):
+        stats_parts.append(f"{product_res['chapter_count']} chapters")
+    if product_res.get("table_count"):
+        stats_parts.append(f"{product_res['table_count']} tables")
+    if product_res.get("visual_count"):
+        stats_parts.append(f"{product_res['visual_count']} visuals")
+    if product_res.get("word_count"):
+        stats_parts.append(f"~{product_res['word_count']:,} words")
+    stats_line = " | ".join(stats_parts) if stats_parts else "N/A"
+
     attachments = []
     for key in ("pdf_path", "cover_path", "thumb_path"):
         att = _build_attachment(product_res.get(key))
@@ -54,6 +67,7 @@ def send_daily_report(product_res: dict, traffic_res: dict, sales_res: dict):
     text_body = f"""CLOUDPLAN DAILY CEO BRIEFING ({date_str} UTC)
 Revenue (24h): ${sales_res.get('revenue_usd', 0.0):.2f} ({sales_res.get('total_sales_24h', 0)} sales)
 Product: {product_res.get('title', 'N/A')} (${price_usd})
+Quality Stats: {stats_line}
 Status: {product_res.get('status')}
 URL: {live_url}
 Edit / Upload Files: {edit_url}
@@ -71,6 +85,7 @@ Traffic Article: {traffic_res.get('title', 'N/A')} ({article_url})
       <h2 style="border-bottom:1px solid #eee;padding-bottom:8px;">CloudPlan Daily Launch ({date_str})</h2>
       <p><strong>1. Gumroad Sales (Last 24h):</strong> ${sales_res.get('revenue_usd', 0.0):.2f} ({sales_res.get('total_sales_24h', 0)} sales)</p>
       <p><strong>2. Today's Ebook:</strong> {product_res.get('title', 'N/A')} — <strong>${price_usd}</strong><br/>
+      <span style="color:#059669;font-weight:600;">Edition Specs: {stats_line}</span><br/>
       <span style="color:#555;">Draft URL: <a href="{live_url}">{live_url}</a></span><br/>
       <span style="color:#555;">Status: {product_res.get('status')}</span></p>
       <p style="background:#f3f4f6;padding:10px 14px;border-radius:6px;font-size:14px;">
