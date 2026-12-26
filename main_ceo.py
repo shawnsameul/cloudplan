@@ -104,7 +104,8 @@ def main():
         visuals = generate_cover_and_thumbnail(
             title=ebook_res["title"],
             subtitle=ebook_res.get("subtitle", todays_topic),
-            slug=ebook_res["slug"]
+            slug=ebook_res["slug"],
+            page_count=ebook_res.get("page_count")
         )
 
         description_md = ""
@@ -128,7 +129,12 @@ def main():
             "edit_url": gumroad_res.get("edit_url", "https://app.gumroad.com/products"),
             "pdf_path": ebook_res.get("pdf_file"),
             "cover_path": visuals.get("cover_path"),
-            "thumb_path": visuals.get("thumb_path")
+            "thumb_path": visuals.get("thumb_path"),
+            "page_count": ebook_res.get("page_count"),
+            "chapter_count": ebook_res.get("chapter_count"),
+            "table_count": ebook_res.get("table_count"),
+            "visual_count": ebook_res.get("visual_count"),
+            "word_count": ebook_res.get("word_count"),
         }
         save_last_ebook({
             "date": today_utc,
