@@ -125,6 +125,7 @@ def main():
             "status": f"{ebook_res['status']} | Gumroad: {gumroad_res.get('status')}",
             "title": ebook_res["title"],
             "price_usd": gumroad_res.get("price_usd", ebook_res["price_usd"]),
+            "tags": ebook_res.get("tags", []),
             "short_url": gumroad_res.get("short_url", default_store),
             "edit_url": gumroad_res.get("edit_url", "https://app.gumroad.com/products"),
             "pdf_path": ebook_res.get("pdf_file"),
