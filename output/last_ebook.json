@@ -1,19 +1,26 @@
 {
-  "date": "2026-12-26",
-  "topic": "Automated Candidate Sourcing and Screening with Custom AI Workflows",
-  "product_summary": {
-    "status": "created | Gumroad: draft_created",
-    "title": "Automating Candidate Sourcing And Screening With Custom AI Workflows",
-    "price_usd": 9,
-    "short_url": "https://shawnsamuel.gumroad.com/l/ai-candidate-sourcing-screening-playbook",
-    "edit_url": "https://app.gumroad.com/products/S__VOp9sXzDn7eS2DPZeaA==/edit",
-    "pdf_path": "output/ebooks/ai-candidate-sourcing-screening-playbook.pdf",
-    "cover_path": "output/covers/cover_ai-candidate-sourcing-screening-playbook.png",
-    "thumb_path": "output/covers/thumb_ai-candidate-sourcing-screening-playbook.png",
-    "page_count": 31,
-    "chapter_count": 8,
-    "table_count": 12,
-    "visual_count": 9,
-    "word_count": 7839
-  }
+    "date":  "2026-12-26",
+    "topic":  "Automated Candidate Sourcing and Screening with Custom AI Workflows",
+    "product_summary":  {
+                            "status":  "created | Gumroad: draft_created",
+                            "title":  "Automating Candidate Sourcing And Screening With Custom AI Workflows",
+                            "price_usd":  9,
+                            "short_url":  "https://shawnsamuel.gumroad.com/l/ai-candidate-sourcing-screening-playbook",
+                            "edit_url":  "https://app.gumroad.com/products/S__VOp9sXzDn7eS2DPZeaA==/edit",
+                            "pdf_path":  "output/ebooks/ai-candidate-sourcing-screening-playbook.pdf",
+                            "cover_path":  "output/covers/cover_ai-candidate-sourcing-screening-playbook.png",
+                            "thumb_path":  "output/covers/thumb_ai-candidate-sourcing-screening-playbook.png",
+                            "page_count":  31,
+                            "chapter_count":  8,
+                            "table_count":  12,
+                            "visual_count":  9,
+                            "word_count":  7839,
+                            "tags":  [
+                                         "ai automation",
+                                         "recruiting",
+                                         "hr",
+                                         "hiring",
+                                         "ai workflows"
+                                     ]
+                        }
 }
