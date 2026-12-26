@@ -10,7 +10,7 @@ from agents.traffic_agent import run_traffic_agent
 from agents.reporter_agent import fetch_gumroad_metrics, send_daily_report
 
 HISTORY_FILE = "output/ebook_history.json"
-DEFAULT_STORE_URL = "https://shawnsamuel.gumroad.com/l/financialcommand"
+DEFAULT_STORE_URL = "https://shawnsamuel.gumroad.com"
 
 MODEL_CHAIN = [
     "gemini-3.5-flash-lite",
@@ -40,7 +40,11 @@ def pick_trending_unique_topic(history: list) -> str:
     prompt = f"""
     You are a digital product CEO researching high-demand B2B, AI workflow, career, finance, and operations ebook topics that sell consistently on Gumroad.
     Pick ONE specific, high-demand, evergreen or trending ebook topic for today.
-    CRITICAL: Do NOT repeat or closely overlap with any of these already-completed topics:
+
+    CRITICAL DEDUPLICATION RULES:
+    - Do NOT repeat any exact title below.
+    - Do NOT pick a closely overlapping theme (for example, if "lead scoring" or "lead generation" is already listed, do NOT pick another sales lead-gen topic).
+    Already-completed topics:
     {json.dumps(history)}
 
     Return ONLY valid JSON:
@@ -61,7 +65,7 @@ def pick_trending_unique_topic(history: list) -> str:
     raise RuntimeError("Could not generate a unique trending topic.")
 
 def main():
-    default_store = os.environ.get("GUMROAD_STORE_URL", DEFAULT_STORE_URL)
+    default_store = (os.environ.get("GUMROAD_STORE_URL") or DEFAULT_STORE_URL).strip()
     history = load_history()
 
     todays_topic = pick_trending_unique_topic(history)
@@ -94,7 +98,7 @@ def main():
     )
     print(f"[MainCEO] Gumroad draft result: {gumroad_res}")
 
-    # Market the live store URL on Dev.to so readers never hit an unpublished draft
+    # Market the live storefront URL on Dev.to so readers never hit an unpublished draft
     traffic_res = run_traffic_agent(todays_topic, default_store)
     sales_res = fetch_gumroad_metrics()
 
