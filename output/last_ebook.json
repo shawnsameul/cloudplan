@@ -1,26 +1,26 @@
 {
-  "date": "2026-12-27",
-  "topic": "Automated Content Repurposing Workflows Using Custom AI Models",
+  "date": "2026-12-29",
+  "topic": "Automated Vendor Onboarding and Risk Assessment Using Custom AI Workflows",
   "product_summary": {
     "status": "created | Gumroad: draft_created",
-    "title": "Automated Content Repurposing Workflows Using Custom AI Models",
+    "title": "Automated Vendor Onboarding and AI Risk Assessment",
     "price_usd": 9,
     "tags": [
-      "content repurposing",
       "ai workflows",
-      "custom ai models",
-      "content operations",
-      "b2b marketing"
+      "vendor onboarding",
+      "risk assessment",
+      "supplier management",
+      "operations playbook"
     ],
-    "short_url": "https://shawnsamuel.gumroad.com/l/automated-content-repurposing-workflows",
-    "edit_url": "https://app.gumroad.com/products/ew7LKm6g2BLmUL1P71BtGQ==/edit",
-    "pdf_path": "output/ebooks/automated-content-repurposing-workflows.pdf",
-    "cover_path": "output/covers/cover_automated-content-repurposing-workflows.png",
-    "thumb_path": "output/covers/thumb_automated-content-repurposing-workflows.png",
-    "page_count": 30,
+    "short_url": "https://shawnsamuel.gumroad.com/l/automated-vendor-onboarding-risk-assessment",
+    "edit_url": "https://app.gumroad.com/products/Rxu3lZFsLxoH7P8mKBiRNw==/edit",
+    "pdf_path": "output/ebooks/automated-vendor-onboarding-risk-assessment.pdf",
+    "cover_path": "output/covers/cover_automated-vendor-onboarding-risk-assessment.png",
+    "thumb_path": "output/covers/thumb_automated-vendor-onboarding-risk-assessment.png",
+    "page_count": 32,
     "chapter_count": 8,
     "table_count": 12,
     "visual_count": 9,
-    "word_count": 7193
+    "word_count": 7742
   }
 }
