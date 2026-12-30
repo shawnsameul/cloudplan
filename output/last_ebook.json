@@ -1,26 +1,26 @@
 {
-  "date": "2026-12-29",
-  "topic": "Automated Vendor Onboarding and Risk Assessment Using Custom AI Workflows",
+  "date": "2026-12-30",
+  "topic": "AI-Powered Employee Onboarding and Training Automation Playbook",
   "product_summary": {
     "status": "created | Gumroad: draft_created",
-    "title": "Automated Vendor Onboarding and AI Risk Assessment",
+    "title": "AI-Powered Employee Onboarding and Training Automation Playbook",
     "price_usd": 9,
     "tags": [
-      "ai workflows",
-      "vendor onboarding",
-      "risk assessment",
-      "supplier management",
-      "operations playbook"
+      "hr automation",
+      "employee onboarding",
+      "training playbook",
+      "artificial intelligence",
+      "people operations"
     ],
-    "short_url": "https://shawnsamuel.gumroad.com/l/automated-vendor-onboarding-risk-assessment",
-    "edit_url": "https://app.gumroad.com/products/Rxu3lZFsLxoH7P8mKBiRNw==/edit",
-    "pdf_path": "output/ebooks/automated-vendor-onboarding-risk-assessment.pdf",
-    "cover_path": "output/covers/cover_automated-vendor-onboarding-risk-assessment.png",
-    "thumb_path": "output/covers/thumb_automated-vendor-onboarding-risk-assessment.png",
+    "short_url": "https://shawnsamuel.gumroad.com/l/ai-employee-onboarding-automation-playbook",
+    "edit_url": "https://app.gumroad.com/products/fIC5lSCur9O4Bh2j89AmRA==/edit",
+    "pdf_path": "output/ebooks/ai-employee-onboarding-automation-playbook.pdf",
+    "cover_path": "output/covers/cover_ai-employee-onboarding-automation-playbook.png",
+    "thumb_path": "output/covers/thumb_ai-employee-onboarding-automation-playbook.png",
     "page_count": 32,
     "chapter_count": 8,
     "table_count": 12,
     "visual_count": 9,
-    "word_count": 7742
+    "word_count": 7714
   }
 }
