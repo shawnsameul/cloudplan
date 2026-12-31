@@ -1,26 +1,26 @@
 {
-  "date": "2026-12-30",
-  "topic": "AI-Powered Employee Onboarding and Training Automation Playbook",
+  "date": "2026-12-31",
+  "topic": "AI-Powered Churn Prediction and Retention Workflows for SaaS",
   "product_summary": {
     "status": "created | Gumroad: draft_created",
-    "title": "AI-Powered Employee Onboarding and Training Automation Playbook",
+    "title": "AI-Powered Churn Prediction And Retention Workflows",
     "price_usd": 9,
     "tags": [
-      "hr automation",
-      "employee onboarding",
-      "training playbook",
-      "artificial intelligence",
-      "people operations"
+      "saas churn",
+      "customer retention",
+      "ai predictive analytics",
+      "customer success",
+      "revenue operations"
     ],
-    "short_url": "https://shawnsamuel.gumroad.com/l/ai-employee-onboarding-automation-playbook",
-    "edit_url": "https://app.gumroad.com/products/fIC5lSCur9O4Bh2j89AmRA==/edit",
-    "pdf_path": "output/ebooks/ai-employee-onboarding-automation-playbook.pdf",
-    "cover_path": "output/covers/cover_ai-employee-onboarding-automation-playbook.png",
-    "thumb_path": "output/covers/thumb_ai-employee-onboarding-automation-playbook.png",
-    "page_count": 32,
+    "short_url": "https://shawnsamuel.gumroad.com/l/ai-powered-churn-prediction-retention-playbook",
+    "edit_url": "https://app.gumroad.com/products/RyNQwFSfyaHrOdrw6vn_Mw==/edit",
+    "pdf_path": "output/ebooks/ai-powered-churn-prediction-retention-playbook.pdf",
+    "cover_path": "output/covers/cover_ai-powered-churn-prediction-retention-playbook.png",
+    "thumb_path": "output/covers/thumb_ai-powered-churn-prediction-retention-playbook.png",
+    "page_count": 30,
     "chapter_count": 8,
     "table_count": 12,
     "visual_count": 9,
-    "word_count": 7714
+    "word_count": 7645
   }
 }
