@@ -1,26 +1,26 @@
 {
-  "date": "2026-12-31",
-  "topic": "AI-Powered Churn Prediction and Retention Workflows for SaaS",
+  "date": "2027-01-01",
+  "topic": "AI-Powered Procurement and Spend Management Automation Playbook",
   "product_summary": {
     "status": "created | Gumroad: draft_created",
-    "title": "AI-Powered Churn Prediction And Retention Workflows",
+    "title": "AI-Powered Procurement and Spend Management Automation",
     "price_usd": 9,
     "tags": [
-      "saas churn",
-      "customer retention",
-      "ai predictive analytics",
-      "customer success",
-      "revenue operations"
+      "procurement automation",
+      "spend management",
+      "ai operations",
+      "supply chain tech",
+      "b2b playbook"
     ],
-    "short_url": "https://shawnsamuel.gumroad.com/l/ai-powered-churn-prediction-retention-playbook",
-    "edit_url": "https://app.gumroad.com/products/RyNQwFSfyaHrOdrw6vn_Mw==/edit",
-    "pdf_path": "output/ebooks/ai-powered-churn-prediction-retention-playbook.pdf",
-    "cover_path": "output/covers/cover_ai-powered-churn-prediction-retention-playbook.png",
-    "thumb_path": "output/covers/thumb_ai-powered-churn-prediction-retention-playbook.png",
+    "short_url": "https://shawnsamuel.gumroad.com/l/ai-procurement-spend-management-playbook",
+    "edit_url": "https://app.gumroad.com/products/Oqa-x7rum3MWQ_1Pw18CHQ==/edit",
+    "pdf_path": "output/ebooks/ai-procurement-spend-management-playbook.pdf",
+    "cover_path": "output/covers/cover_ai-procurement-spend-management-playbook.png",
+    "thumb_path": "output/covers/thumb_ai-procurement-spend-management-playbook.png",
     "page_count": 30,
     "chapter_count": 8,
     "table_count": 12,
     "visual_count": 9,
-    "word_count": 7645
+    "word_count": 7721
   }
 }
